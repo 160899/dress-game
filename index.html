@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>软萌换装小屋</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            blush: "#FFD6E0",
+            mint: "#C7F0E8",
+            sky: "#D6E8FF",
+            ink: "#5c5560"
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: system-ui, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+      color: #5c5560;
+      background: linear-gradient(165deg, #fff7fa 0%, #f4fbff 100%);
+      min-height: 100vh;
+    }
+    .fade-in {
+      animation: fadeIn 0.25s ease;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: none; }
+    }
+    .thumb-img {
+      object-fit: contain;
+      width: 100%;
+      height: 100%;
+    }
+    .layer-img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      pointer-events: none;
+      user-select: none;
+    }
+    button:disabled {
+      opacity: 0.45;
+      filter: grayscale(0.4);
+      cursor: not-allowed;
+    }
+    #toast {
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+  </style>
+</head>
+<body class="px-4 py-6 sm:px-8">
+  <!-- ==================== 默认素材配置（替换链接从这里开始） ====================
+       用法：把引号里的占位文字换成你的图片 URL。
+       暂时不用的位置保持空字符串 ""，页面会自动跳过，不显示坏图。
+       本体只要 1 个；下面 7 个分类各留满 8 个空位。
+       图片请使用透明 PNG，并且人物/服饰在图里的位置事先对齐到同一中心。
+  ============================================================================== -->
+  <script>
+    const defaultAssets = {
+      body: "st.png", // 默认人物本体图片链接（仅 1 个）
+
+      expression: [
+        "", // 表情1
+        "", // 表情2
+        "", // 表情3
+        "", // 表情4
+        "", // 表情5
+        "", // 表情6
+        "", // 表情7
+        ""  // 表情8
+      ],
+
+      hair: [
+        "", // 发型1
+        "", // 发型2
+        "", // 发型3
+        "", // 发型4
+        "", // 发型5
+        "", // 发型6
+        "", // 发型7
+        ""  // 发型8
+      ],
+
+      suit: [
+        "t1.png", // 套装1
+        "", // 套装2
+        "", // 套装3
+        "", // 套装4
+        "", // 套装5
+        "", // 套装6
+        "", // 套装7
+        ""  // 套装8
+      ],
+
+      top: [
+        "", // 上装1
+        "", // 上装2
+        "", // 上装3
+        "", // 上装4
+        "", // 上装5
+        "", // 上装6
+        "", // 上装7
+        ""  // 上装8
+      ],
+
+      bottom: [
+        "", // 下装1
+        "", // 下装2
+        "", // 下装3
+        "", // 下装4
+        "", // 下装5
+        "", // 下装6
+        "", // 下装7
+        ""  // 下装8
+      ],
+
+      shoe: [
+        "", // 鞋子1
+        "", // 鞋子2
+        "", // 鞋子3
+        "", // 鞋子4
+        "", // 鞋子5
+        "", // 鞋子6
+        "", // 鞋子7
+        ""  // 鞋子8
+      ],
+
+      accessory: [
+        "", // 配饰1
+        "", // 配饰2
+        "", // 配饰3
+        "", // 配饰4
+        "", // 配饰5
+        "", // 配饰6
+        "", // 配饰7
+        ""  // 配饰8
+      ]
+    };
+
+    /**
+     * 初始默认搭配：填分类数组里的下标（从 0 开始，0 = 第 1 个）。
+     * 单选分类填数字或 null；配饰填数组，可多件。
+     * 对应位置还是空链接时，打开页面会自动跳过。
+     */
+    const defaultCombine = {
+      body:0,
+      expression: 0,
+      hair: 0,
+      suit: null,
+      top: 0,
+      bottom: 0,
+      shoe: 0,
+      accessory: [0]
+    };
+  </script>
+
+  <div class="mx-auto max-w-6xl">
+    <header class="relative mb-6 rounded-[28px] bg-white/70 px-4 py-5 text-center shadow-sm">
+      <h1 class="text-2xl font-bold tracking-wide text-ink sm:text-3xl">软萌换装小屋</h1>
+      <p class="mt-1 text-sm text-pink-400">轻轻一点，换成今天的软萌心情 ✿</p>
+      <div class="mt-4 flex flex-wrap items-center justify-center gap-2 sm:absolute sm:right-4 sm:top-1/2 sm:mt-0 sm:-translate-y-1/2">
+        <button id="btnReset" type="button" class="rounded-full bg-sky px-4 py-2 text-sm font-medium text-ink transition duration-200 hover:brightness-95">重置全部换装</button>
+        <button id="btnRestore" type="button" class="rounded-full bg-mint px-4 py-2 text-sm font-medium text-ink transition duration-200 hover:brightness-95">恢复默认搭配</button>
+        <button id="btnSave" type="button" class="rounded-full bg-blush px-4 py-2 text-sm font-medium text-ink transition duration-200 hover:brightness-95">保存成品图片</button>
+      </div>
+    </header>
+
+    <main class="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(280px,420px)_1fr]">
+      <section>
+        <p class="mb-2 text-center text-sm font-medium text-ink/80">搭配预览区</p>
+        <div class="mx-auto w-full max-w-[420px] rounded-[32px] bg-white p-3 shadow-[0_10px_30px_rgba(255,182,193,0.18)]">
+          <div id="stage" class="relative aspect-[3/4] w-full overflow-hidden rounded-[26px] bg-white">
+            <img id="layer-body" class="layer-img" alt="" />
+            <img id="layer-expression" class="layer-img" alt="" />
+            <img id="layer-hair" class="layer-img" alt="" />
+            <img id="layer-suit" class="layer-img" alt="" />
+            <img id="layer-top" class="layer-img" alt="" />
+            <img id="layer-bottom" class="layer-img" alt="" />
+            <img id="layer-shoe" class="layer-img" alt="" />
+            <div id="layer-accessory" class="pointer-events-none absolute inset-0"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="rounded-[32px] bg-white/80 p-4 shadow-sm sm:p-6">
+        <div class="rounded-[24px] bg-[#fff7fa] p-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base font-bold">基底设置</h2>
+              <p class="mt-1 text-xs leading-relaxed text-ink/70">建议透明 PNG，人物位置居中</p>
+              <p id="bodyStatus" class="mt-1 text-xs font-medium text-pink-400">当前基底：默认形象</p>
+            </div>
+            <label class="cursor-pointer rounded-full bg-white px-4 py-2 text-sm font-medium shadow-sm transition duration-200 hover:bg-blush">
+              上传人物本体
+              <input id="uploadBody" type="file" accept="image/png,image/jpeg,image/jpg,image/webp" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <div id="tabs" class="mt-5 flex gap-2 overflow-x-auto pb-1"></div>
+
+        <div id="panel" class="fade-in mt-4 rounded-[24px] bg-[#f7fbff] p-4">
+          <label class="mb-3 inline-flex cursor-pointer rounded-full bg-white px-4 py-2 text-sm font-medium shadow-sm transition duration-200 hover:bg-mint">
+            上传该分类素材
+            <input id="uploadItem" type="file" accept="image/png,image/jpeg,image/jpg,image/webp" class="hidden" />
+          </label>
+          <p id="multiHint" class="mb-3 hidden text-xs text-ink/60">配饰可以同时佩戴多件，再点一次已选中的卡片即可取下。</p>
+          <div id="grid" class="grid grid-cols-3 gap-3 sm:grid-cols-4"></div>
+          <p id="empty" class="hidden py-8 text-center text-sm text-ink/60">当前分类还没有素材，点击上方按钮上传图片</p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="mt-6 text-center text-xs leading-relaxed text-ink/50">
+      温馨提示：推荐透明背景 PNG 素材；默认素材内置页面，自己上传的素材刷新页面会清空
+    </footer>
+  </div>
+
+  <div id="toast" class="pointer-events-none fixed bottom-6 left-1/2 z-50 -translate-x-1/2 translate-y-2 rounded-full bg-ink/85 px-5 py-2 text-sm text-white opacity-0"></div>
+
+  <script>
+    const CATEGORIES = [
+      { key: "expression", label: "表情", single: true },
+      { key: "hair", label: "发型", single: true },
+      { key: "suit", label: "套装", single: true },
+      { key: "top", label: "上装", single: true },
+      { key: "bottom", label: "下装", single: true },
+      { key: "shoe", label: "鞋子", single: true },
+      { key: "accessory", label: "配饰", single: false }
+    ];
+
+    const libraries = {};
+    CATEGORIES.forEach((c) => { libraries[c.key] = []; });
+
+    let body = { src: "", custom: false };
+    const worn = {
+      expression: null,
+      hair: null,
+      suit: null,
+      top: null,
+      bottom: null,
+      shoe: null,
+      accessory: []
+    };
+    let activeKey = "expression";
+    let toastTimer = null;
+
+    function toast(message) {
+      const el = document.getElementById("toast");
+      el.textContent = message;
+      el.classList.remove("opacity-0", "translate-y-2");
+      el.classList.add("opacity-100", "translate-y-0");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add("opacity-0", "translate-y-2");
+        el.classList.remove("opacity-100", "translate-y-0");
+      }, 3000);
+    }
+
+    function isImageFile(file) {
+      return file && /^image\/(png|jpeg|jpg|webp)$/i.test(file.type);
+    }
+
+    function hasBody() {
+      return Boolean(body.src);
+    }
+
+    function loadDefaults() {
+      const bodyUrl = (defaultAssets.body || "").trim();
+      body = { src: bodyUrl, custom: false };
+
+      CATEGORIES.forEach((c) => {
+        const list = Array.isArray(defaultAssets[c.key]) ? defaultAssets[c.key] : [];
+        libraries[c.key] = list
+          .map((url, index) => ({
+            id: "default-" + c.key + "-" + index,
+            src: String(url || "").trim(),
+            builtin: true
+          }))
+          .filter((item) => item.src);
+      });
+      applyDefaultCombine();
+    }
+
+    function applyDefaultCombine() {
+      CATEGORIES.forEach((c) => {
+        if (c.single) {
+          const index = defaultCombine[c.key];
+          const url = Array.isArray(defaultAssets[c.key]) ? String(defaultAssets[c.key][index] || "").trim() : "";
+          worn[c.key] = url ? "default-" + c.key + "-" + index : null;
+        } else {
+          const indexes = Array.isArray(defaultCombine.accessory) ? defaultCombine.accessory : [];
+          worn.accessory = indexes
+            .map((index) => {
+              const url = String((defaultAssets.accessory || [])[index] || "").trim();
+              return url ? "default-accessory-" + index : null;
+            })
+            .filter(Boolean);
+        }
+      });
+    }
+
+    function setLayer(key, src) {
+      const img = document.getElementById("layer-" + key);
+      if (!img) return;
+      if (src) {
+    // 只有 http / https 网络链接才加跨域；本地 file、blob 不加
+        if (src.startsWith("http")) {
+          img.crossOrigin = "anonymous";
+        } else {
+          img.removeAttribute("crossOrigin");
+        }
+        img.src = src;
+        img.classList.remove("hidden");
+      } else {
+        img.removeAttribute("src");
+        img.classList.add("hidden");
+      }
+    }
+
+    function renderStage() {
+      setLayer("body", body.src);
+      ["expression", "hair", "suit", "top", "bottom", "shoe"].forEach((key) => {
+        const item = libraries[key].find((it) => it.id === worn[key]);
+        setLayer(key, item ? item.src : "");
+      });
+
+      const box = document.getElementById("layer-accessory");
+      box.innerHTML = "";
+      worn.accessory.forEach((id) => {
+        const item = libraries.accessory.find((it) => it.id === id);
+        if (!item) return;
+        const img = document.createElement("img");
+        img.className = "layer-img";
+        img.alt = "";
+        img.crossOrigin = "anonymous";
+        img.src = item.src;
+        box.appendChild(img);
+      });
+
+      document.getElementById("bodyStatus").textContent =
+        body.custom ? "当前基底：自定义上传形象" : (body.src ? "当前基底：默认形象" : "当前基底：未设置");
+    }
+
+    function renderTabs() {
+      const tabs = document.getElementById("tabs");
+      tabs.innerHTML = "";
+      CATEGORIES.forEach((c) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = c.label;
+        btn.className = "shrink-0 rounded-full px-4 py-2 text-sm transition duration-200 " +
+          (c.key === activeKey ? "bg-blush font-semibold text-ink" : "bg-white text-ink/70 hover:bg-blush/60");
+        btn.addEventListener("click", () => {
+          activeKey = c.key;
+          renderTabs();
+          renderPanel();
+        });
+        tabs.appendChild(btn);
+      });
+    }
+
+    function renderPanel() {
+      const panel = document.getElementById("panel");
+      panel.classList.remove("fade-in");
+      void panel.offsetWidth;
+      panel.classList.add("fade-in");
+
+      const cat = CATEGORIES.find((c) => c.key === activeKey);
+      document.getElementById("multiHint").classList.toggle("hidden", cat.single);
+
+      const grid = document.getElementById("grid");
+      const empty = document.getElementById("empty");
+      grid.innerHTML = "";
+      const list = libraries[activeKey];
+      empty.classList.toggle("hidden", list.length > 0);
+      grid.classList.toggle("hidden", list.length === 0);
+
+      list.forEach((item) => {
+        const selected = cat.single
+          ? worn[activeKey] === item.id
+          : worn.accessory.includes(item.id);
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "aspect-square overflow-hidden rounded-2xl bg-white p-2 shadow-sm transition duration-200 hover:scale-105 " +
+          (selected ? "ring-2 ring-pink-300" : "ring-1 ring-transparent");
+        const img = document.createElement("img");
+        img.src = item.src;
+        img.alt = "";
+        img.className = "thumb-img";
+        card.appendChild(img);
+        card.addEventListener("click", () => toggleWear(item.id));
+        grid.appendChild(card);
+      });
+    }
+
+    function toggleWear(id) {
+      if (!hasBody()) {
+        toast("请先上传人物基底形象");
+        return;
+      }
+      const cat = CATEGORIES.find((c) => c.key === activeKey);
+      if (cat.single) {
+        worn[activeKey] = worn[activeKey] === id ? null : id;
+      } else {
+        const i = worn.accessory.indexOf(id);
+        if (i >= 0) worn.accessory.splice(i, 1);
+        else worn.accessory.push(id);
+      }
+      renderStage();
+      renderPanel();
+    }
+
+    document.getElementById("uploadBody").addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = "";
+      if (!file) return;
+      if (!isImageFile(file)) {
+        toast("请选择图片文件（png/jpg）");
+        return;
+      }
+      body = { src: URL.createObjectURL(file), custom: true };
+      renderStage();
+      toast("人物本体已更新");
+    });
+
+    document.getElementById("uploadItem").addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = "";
+      if (!file) return;
+      if (!isImageFile(file)) {
+        toast("请选择图片文件（png/jpg）");
+        return;
+      }
+      libraries[activeKey].push({
+        id: "upload-" + activeKey + "-" + Date.now(),
+        src: URL.createObjectURL(file),
+        builtin: false
+      });
+      renderPanel();
+      toast("素材已加入当前分类");
+    });
+
+    document.getElementById("btnReset").addEventListener("click", () => {
+      CATEGORIES.forEach((c) => {
+        worn[c.key] = c.single ? null : [];
+      });
+      renderStage();
+      renderPanel();
+      toast("已脱掉全部换装，本体保持不变");
+    });
+
+    document.getElementById("btnRestore").addEventListener("click", () => {
+      const bodyUrl = (defaultAssets.body || "").trim();
+      body = { src: bodyUrl, custom: false };
+      applyDefaultCombine();
+      renderStage();
+      renderPanel();
+      if (!bodyUrl) toast("已恢复默认搭配；默认本体链接还是空的");
+      else toast("已恢复默认本体和初始搭配");
+    });
+
+    document.getElementById("btnSave").addEventListener("click", async () => {
+      if (!hasBody() && CATEGORIES.every((c) => c.single ? !worn[c.key] : worn[c.key].length === 0)) {
+        toast("画布上还没有可以保存的形象");
+        return;
+      }
+      const btn = document.getElementById("btnSave");
+      btn.disabled = true;
+      try {
+        const canvas = await html2canvas(document.getElementById("stage"), {
+          backgroundColor: "#ffffff",
+          scale: 2,
+          useCORS: true
+        });
+        const a = document.createElement("a");
+        a.href = canvas.toDataURL("image/png");
+        a.download = "我的换装搭配_" + Date.now() + ".png";
+        a.click();
+        toast("图片已开始下载");
+      } catch (err) {
+        toast("保存失败，请确认图片允许跨域访问");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    loadDefaults();
+    renderTabs();
+    renderStage();
+    renderPanel();
+  </script>
+</body>
+</html>
+
+<!--
+使用说明：
+1. 用浏览器直接打开本文件即可，无需服务器。
+2. 到上方 defaultAssets 把空字符串换成透明 PNG 链接；本体 1 个，7 个分类各 8 个位置。
+3. defaultCombine 用下标指定打开页面时自动穿上的初始搭配（0 表示该分类第 1 张）。
+4. 右侧标签切换分类。表情、发型、套装、上装、下装、鞋子一次只能穿一件，再点一次取消；配饰可以叠多件。
+5. 「重置全部换装」只脱掉服饰，本体不动；「恢复默认搭配」回到默认本体和初始搭配。
+6. 「保存成品图片」会下载 我的换装搭配_时间戳.png。自己上传的图只存在本次打开的页面里，刷新即清空。
+-->
